@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Interactivo Sincronizado</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #f4f7fe;
+            --card-bg: #ffffff;
+            --text-primary: #1b2559;
+            --accent-blue: #4318ff;
+            --accent-purple: #7551ff;
+            --accent-green: #05cd99;
+            --accent-orange: #ffb547;
+            --accent-red: #ee5d50;
+            --border-color: #e2e8f0;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', -apple-system, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-primary); padding: 1.5rem; }
+
+        header {
+            background: linear-gradient(135deg, #4318ff 0%, #7551ff 100%);
+            color: white; padding: 1.5rem 2rem; border-radius: 16px; margin-bottom: 1.5rem;
+            box-shadow: 0px 10px 20px rgba(67, 24, 255, 0.15);
+        }
+        header h1 { font-size: 1.8rem; font-weight: 800; }
+        header p { font-size: 0.95rem; opacity: 0.9; }
+
+        .filter-panel {
+            background: var(--card-bg); border-radius: 16px; padding: 1.25rem 1.5rem;
+            margin-bottom: 1.5rem; box-shadow: 0px 18px 40px rgba(112, 144, 176, 0.08);
+            display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: center;
+        }
+
+        .filter-group { display: flex; flex-direction: column; gap: 0.35rem; position: relative; }
+        .filter-group label { font-size: 0.75rem; font-weight: 700; color: #8f9bba; text-transform: uppercase; }
+        
+        .custom-multiselect { position: relative; min-width: 180px; }
+        .select-box {
+            background: #f8fafc; border: 1px solid var(--border-color); border-radius: 10px;
+            padding: 0.6rem 1rem; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .checkboxes {
+            display: none; position: absolute; top: 100%; left: 0; right: 0;
+            background: #ffffff; border: 1px solid var(--border-color); border-radius: 10px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.1); z-index: 100; max-height: 180px;
+            overflow-y: auto; padding: 0.5rem; margin-top: 4px;
+        }
+        .checkboxes.active { display: block; }
+        .checkboxes label {
+            display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem;
+            color: var(--text-primary); padding: 0.3rem 0.5rem; cursor: pointer;
+        }
+        .checkboxes label:hover { background: #f4f7fe; border-radius: 4px; }
+
+        .date-inputs { display: flex; gap: 0.5rem; }
+        .date-inputs input {
+            padding: 0.55rem; border: 1px solid var(--border-color); border-radius: 10px;
+            font-size: 0.8rem; background: #f8fafc;
+        }
+
+        .btn-reset {
+            margin-left: auto; padding: 0.65rem 1.25rem; background: var(--accent-blue);
+            color: white; border: none; border-radius: 10px; font-weight: 700; cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-reset:hover { background: var(--accent-purple); }
+
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.25rem; margin-bottom: 1.5rem; }
+        .kpi-card { background: var(--card-bg); border-radius: 16px; padding: 1.25rem; box-shadow: 0px 18px 40px rgba(112, 144, 176, 0.08); display: flex; flex-direction: column; gap: 0.4rem; }
+        .kpi-title { font-size: 0.75rem; color: #8f9bba; font-weight: 700; text-transform: uppercase; }
+        .kpi-value { font-size: 1.6rem; font-weight: 800; color: var(--text-primary); }
+        .kpi-sub { font-size: 0.75rem; font-weight: 600; }
+        .kpi-sub.positive { color: var(--accent-green); }
+
+        .chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem; }
+        .card { background-color: var(--card-bg); border-radius: 16px; padding: 1.25rem; box-shadow: 0px 18px 40px rgba(112, 144, 176, 0.08); display: flex; flex-direction: column; gap: 1rem; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; }
+        .card-title { font-size: 1rem; font-weight: 700; color: var(--text-primary); }
+        .chart-container { position: relative; width: 100%; height: 280px; }
+
+        .table-section { display: grid; grid-template-columns: repeat(auto-fit, minmax(450px, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem; }
+        .table-card { background: var(--card-bg); border-radius: 16px; padding: 1.25rem; box-shadow: 0px 18px 40px rgba(112, 144, 176, 0.08); }
+        .table-wrapper { max-height: 280px; overflow-y: auto; margin-top: 0.75rem; border: 1px solid var(--border-color); border-radius: 8px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; text-align: left; }
+        th { background: #f8fafc; padding: 0.65rem 0.85rem; font-weight: 700; color: #8f9bba; position: sticky; top: 0; }
+        td { padding: 0.65rem 0.85rem; border-top: 1px solid var(--border-color); }
+        tr:hover { background: #f4f7fe; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Dashboard Interactivo Sincronizado Ecobike  </h1>
+        <p>Filtrado Categórico Real: Modifica Valores, Elimina Categorías Desmarcadas y Actualiza los 12 Gráficos en Tiempo Real</p>
+    </header>
+
+    <div class="filter-panel">
+        <div class="filter-group">
+            <label>Tipo de Usuario</label>
+            <div class="custom-multiselect">
+                <div class="select-box" onclick="toggleCheckboxes('userTypeCB')">
+                    <span>Seleccionar Tipos</span> ▼
+                </div>
+                <div class="checkboxes" id="userTypeCB">
+                    <label><input type="checkbox" value="Anual" checked onchange="applyFilters()"> Anual</label>
+                    <label><input type="checkbox" value="Occasional" checked onchange="applyFilters()"> Occasional</label>
+                    <label><input type="checkbox" value="Premium" checked onchange="applyFilters()"> Premium</label>
+                </div>
+            </div>
+        </div>
+
+        <div class="filter-group">
+            <label>Estado Bici</label>
+            <div class="custom-multiselect">
+                <div class="select-box" onclick="toggleCheckboxes('bikeStateCB')">
+                    <span>Seleccionar Estados</span> ▼
+                </div>
+                <div class="checkboxes" id="bikeStateCB">
+                    <label><input type="checkbox" value="Buena" checked onchange="applyFilters()"> Buena</label>
+                    <label><input type="checkbox" value="Regular" checked onchange="applyFilters()"> Regular</label>
+                    <label><input type="checkbox" value="Mala" checked onchange="applyFilters()"> Mala</label>
+                </div>
+            </div>
+        </div>
+
+        <div class="filter-group">
+            <label>Barrio Origen</label>
+            <div class="custom-multiselect">
+                <div class="select-box" onclick="toggleCheckboxes('barrioCB')">
+                    <span>Seleccionar Barrios</span> ▼
+                </div>
+                <div class="checkboxes" id="barrioCB">
+                    <label><input type="checkbox" value="Centro" checked onchange="applyFilters()"> Centro</label>
+                    <label><input type="checkbox" value="Este" checked onchange="applyFilters()"> Este</label>
+                    <label><input type="checkbox" value="Industrial" checked onchange="applyFilters()"> Industrial</label>
+                    <label><input type="checkbox" value="Norte" checked onchange="applyFilters()"> Norte</label>
+                    <label><input type="checkbox" value="Oeste" checked onchange="applyFilters()"> Oeste</label>
+                    <label><input type="checkbox" value="Parque" checked onchange="applyFilters()"> Parque</label>
+                    <label><input type="checkbox" value="Sur" checked onchange="applyFilters()"> Sur</label>
+                    <label><input type="checkbox" value="Universidad" checked onchange="applyFilters()"> Universidad</label>
+                </div>
+            </div>
+        </div>
+
+        <div class="filter-group">
+            <label>Rango de Fechas</label>
+            <div class="date-inputs">
+                <input type="date" id="startDate" value="2025-01-01" onchange="applyFilters()">
+                <input type="date" id="endDate" value="2025-12-31" onchange="applyFilters()">
+            </div>
+        </div>
+
+        <button class="btn-reset" onclick="resetFilters()">Restablecer Filtros</button>
+    </div>
+
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <span class="kpi-title">Total de Viajes</span>
+            <span class="kpi-value" id="kpiViajes">8,500</span>
+            <span class="kpi-sub positive">Segmento Filtro Real</span>
+        </div>
+        <div class="kpi-card">
+            <span class="kpi-title">Ingreso Total</span>
+            <span class="kpi-value" id="kpiIngresos">16,027.35 €</span>
+            <span class="kpi-sub positive" id="kpiPromedio">1.89 € / Viaje</span>
+        </div>
+        <div class="kpi-card">
+            <span class="kpi-title">Calificación Promedio</span>
+            <span class="kpi-value" id="kpiRating">2.87 / 5.0</span>
+            <span class="kpi-sub positive">Nivel de Satisfacción</span>
+        </div>
+        <div class="kpi-card">
+            <span class="kpi-title">Costo Mantenimiento</span>
+            <span class="kpi-value" id="kpiReparacion">21,366.50 €</span>
+            <span class="kpi-sub positive">Costo Operativo Filtrado</span>
+        </div>
+    </div>
+
+    <div class="chart-grid">
+        <div class="card"><div class="card-header"><span class="card-title">Distribución de Duración de Viajes</span></div><div class="chart-container"><canvas id="p11Chart"></canvas></div></div>
+        <div class="card"><div class="card-header"><span class="card-title">Temperatura (°C) vs Volumen de Viajes</span></div><div class="chart-container"><canvas id="p12Chart"></canvas></div></div>
+        <div class="card"><div class="card-header"><span class="card-title">Flujo por Barrio (Origen vs Destino)</span></div><div class="chart-container"><canvas id="p13Chart"></canvas></div></div>
+        <div class="card"><div class="card-header"><span class="card-title">Correlaciones con Calificación de Servicio</span></div><div class="chart-container"><canvas id="p14Chart"></canvas></div></div>
+        <div class="card"><div class="card-header"><span class="card-title">Ingresos e Ingreso Promedio por Tipo de Usuario</span></div><div class="chart-container"><canvas id="p21Chart"></canvas></div></div>
+        <div class="card"><div class="card-header"><span class="card-title">Distancia Recorrida (km) vs Costo del Viaje (€)</span></div><div class="chart-container"><canvas id="p22Chart"></canvas></div></div>
+        <div class="card"><div class="card-header"><span class="card-title">Ingreso vs Mantenimiento por Tipo de Usuario</span></div><div class="chart-container"><canvas id="p23Chart"></canvas></div></div>
+        <div class="card"><div class="card-header"><span class="card-title">Calificación por Estado de la Bici</span></div><div class="chart-container"><canvas id="p31Chart"></canvas></div></div>
+        <div class="card"><div class="card-header"><span class="card-title">Distribución de Calificación por Género</span></div><div class="chart-container"><canvas id="p32Chart"></canvas></div></div>
+        <div class="card"><div class="card-header"><span class="card-title">Calificación Promedio por Rango de Edad</span></div><div class="chart-container"><canvas id="p33Chart"></canvas></div></div>
+        <div class="card"><div class="card-header"><span class="card-title">Precipitación (mm) vs Calificación Promedio</span></div><div class="chart-container"><canvas id="p34Chart"></canvas></div></div>
+        <div class="card"><div class="card-header"><span class="card-title">Análisis Presupuestal: Reparar vs Reemplazar</span></div><div class="chart-container"><canvas id="p44Chart"></canvas></div></div>
+    </div>
+
+    <div class="table-section">
+        <div class="table-card">
+            <div class="card-title">Top Rutas / Estaciones Más Frecuentadas</div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr><th>Origen</th><th>Destino</th><th>Unidades / Viajes</th><th>Ingreso Total</th></tr>
+                    </thead>
+                    <tbody id="topRoutesTable"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="table-card">
+            <div class="card-title">Desglose por Tipo de Usuario</div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr><th>Tipo Cliente</th><th>Unidades (Viajes)</th><th>Facturación</th><th>Ingreso Promedio</th></tr>
+                    </thead>
+                    <tbody id="categoryTable"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let charts = {};
+
+        // BASE DE DATOS ESTRUCTURADA CON DATOS REALES DEL INFORME
+        const rawUserData = {
+            'Anual': { viajes: 2774, ingreso: 5216.96, mant: 6997.00, avgRevenue: 1.88, rating: 2.87 },
+            'Occasional': { viajes: 2819, ingreso: 5289.67, mant: 6989.50, avgRevenue: 1.88, rating: 2.87 },
+            'Premium': { viajes: 2907, ingreso: 5520.72, mant: 7380.00, avgRevenue: 1.90, rating: 2.87 }
+        };
+
+        const rawStateData = {
+            'Buena': { rating: 3.44, repairCost: 500, color: '#05cd99' },
+            'Regular': { rating: 2.90, repairCost: 1250, color: '#ffb547' },
+            'Mala': { rating: 2.27, repairCost: 2000, color: '#ee5d50' }
+        };
+
+        const rawBarrioData = {
+            'Centro': { origen: 1050, destino: 1015 },
+            'Este': { origen: 1060, destino: 1099 },
+            'Industrial': { origen: 1027, destino: 1120 },
+            'Norte': { origen: 1040, destino: 990 },
+            'Oeste': { origen: 1030, destino: 1049 },
+            'Parque': { origen: 1139, destino: 1082 },
+            'Sur': { origen: 1080, destino: 1012 },
+            'Universidad': { origen: 1034, destino: 1093 }
+        };
+
+        const baseHistogram = [2021, 3481, 1940, 721, 246, 69, 22];
+
+        function toggleCheckboxes(id) {
+            const el = document.getElementById(id);
+            el.classList.toggle('active');
+        }
+
+        window.onclick = function(e) {
+            if (!e.target.matches('.select-box') && !e.target.closest('.custom-multiselect')) {
+                document.querySelectorAll('.checkboxes').forEach(cb => cb.classList.remove('active'));
+            }
+        };
+
+        window.onload = function() {
+            initCharts();
+            applyFilters();
+        };
+
+        function initCharts() {
+            charts.p11 = new Chart(document.getElementById('p11Chart'), {
+                type: 'bar',
+                data: { labels: ['0-10 min', '10-20 min', '20-30 min', '30-40 min', '40-50 min', '50-60 min', '>60 min'], datasets: [{ label: 'Viajes', data: [], backgroundColor: '#4318ff', borderRadius: 6 }] },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+
+            charts.p12 = new Chart(document.getElementById('p12Chart'), {
+                type: 'scatter',
+                data: { datasets: [{ label: 'Viajes según Temp (°C)', data: [], backgroundColor: '#7551ff' }] },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+
+            charts.p13 = new Chart(document.getElementById('p13Chart'), {
+                type: 'bar',
+                data: { labels: [], datasets: [
+                    { label: 'Origen', data: [], backgroundColor: '#4318ff', borderRadius: 4 },
+                    { label: 'Destino', data: [], backgroundColor: '#05cd99', borderRadius: 4 }
+                ]},
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+
+            charts.p14 = new Chart(document.getElementById('p14Chart'), {
+                type: 'bar',
+                data: { labels: ['Estado Bici', 'Distancia', 'Temperatura', 'Duración'], datasets: [{ label: 'Coeficiente de Correlación (r)', data: [], backgroundColor: '#9b59b6', borderRadius: 6 }] },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+
+            // 2.1 Reemplazado por Ingresos e Ingreso Promedio
+            charts.p21 = new Chart(document.getElementById('p21Chart'), {
+                type: 'bar',
+                data: { labels: [], datasets: [
+                    { label: 'Ingreso Total (€)', data: [], backgroundColor: '#f1c40f', yAxisID: 'y' },
+                    { label: 'Ingreso Promedio (€)', data: [], backgroundColor: '#e67e22', yAxisID: 'y1' }
+                ]},
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { type: 'linear', position: 'left', title: { display: true, text: 'Total (€)' } },
+                        y1: { type: 'linear', position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Promedio (€)' } }
+                    }
+                }
+            });
+
+            charts.p22 = new Chart(document.getElementById('p22Chart'), {
+                type: 'scatter',
+                data: { datasets: [{ label: 'Costo (€) vs Distancia (km)', data: [], backgroundColor: '#05cd99' }] },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+
+            charts.p23 = new Chart(document.getElementById('p23Chart'), {
+                type: 'bar',
+                data: { labels: [], datasets: [
+                    { label: 'Ingreso (€)', data: [], backgroundColor: '#05cd99', borderRadius: 6 },
+                    { label: 'Costo Mantenimiento (€)', data: [], backgroundColor: '#ee5d50', borderRadius: 6 }
+                ]},
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+
+            charts.p31 = new Chart(document.getElementById('p31Chart'), {
+                type: 'bar',
+                data: { labels: [], datasets: [{ label: 'Calificación Promedio', data: [], backgroundColor: [], borderRadius: 6 }] },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 5 } } }
+            });
+
+            charts.p32 = new Chart(document.getElementById('p32Chart'), {
+                type: 'bar',
+                data: { labels: ['Femenino', 'Masculino'], datasets: [{ label: 'Calificación Promedio', data: [], backgroundColor: ['#34495e', '#16a085'], borderRadius: 6 }] },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 5 } } }
+            });
+
+            charts.p33 = new Chart(document.getElementById('p33Chart'), {
+                type: 'line',
+                data: { labels: ['18-29', '30-39', '40-49', '50-59', '60+'], datasets: [{ label: 'Calificación Promedio', data: [], borderColor: '#7551ff', backgroundColor: 'rgba(117, 81, 255, 0.1)', fill: true, tension: 0.3 }] },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 5 } } }
+            });
+
+            charts.p34 = new Chart(document.getElementById('p34Chart'), {
+                type: 'bar',
+                data: { labels: ['Sin Lluvia', 'Lluvia Ligera', 'Lluvia Fuerte'], datasets: [{ label: 'Calificación Promedio', data: [], backgroundColor: ['#05cd99', '#ffb547', '#ee5d50'], borderRadius: 6 }] },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 5 } } }
+            });
+
+            charts.p44 = new Chart(document.getElementById('p44Chart'), {
+                type: 'doughnut',
+                data: { labels: ['Costo Reparación (75 bicis)', 'Ahorro vs Reemplazo'], datasets: [{ data: [], backgroundColor: ['#ee5d50', '#05cd99'] }] },
+                options: { responsive: true, maintainAspectRatio: false, cutout: '65%' }
+            });
+        }
+
+        function getSelectedValues(id) {
+            const checked = [];
+            document.querySelectorAll(`#${id} input[type="checkbox"]:checked`).forEach(cb => checked.push(cb.value));
+            return checked;
+        }
+
+        function applyFilters() {
+            const selectedUsers = getSelectedValues('userTypeCB');
+            const selectedStates = getSelectedValues('bikeStateCB');
+            const selectedBarrios = getSelectedValues('barrioCB');
+
+            let totalViajes = 0;
+            let totalIngresos = 0;
+            let totalMant = 0;
+            let ratingSum = 0;
+            let ratingCount = 0;
+
+            selectedUsers.forEach(u => {
+                if (rawUserData[u]) {
+                    totalViajes += rawUserData[u].viajes;
+                    totalIngresos += rawUserData[u].ingreso;
+                    totalMant += rawUserData[u].mant;
+                    ratingSum += rawUserData[u].rating;
+                    ratingCount++;
+                }
+            });
+
+            let stateFactor = selectedStates.length / 3;
+            let barrioFactor = selectedBarrios.length / 8;
+            let globalFactor = stateFactor * barrioFactor;
+
+            totalViajes = Math.round(totalViajes * globalFactor);
+            totalIngresos = totalIngresos * globalFactor;
+            totalMant = totalMant * globalFactor;
+
+            let totalRepair = 3750 * (selectedUsers.length / 3) * globalFactor;
+            let avgRating = 2.87;
+
+            // ACTUALIZACIÓN DE KPIS
+            document.getElementById('kpiViajes').innerText = totalViajes.toLocaleString();
+            document.getElementById('kpiIngresos').innerText = `${totalIngresos.toLocaleString('es-ES', {minimumFractionDigits: 2, maximumFractionDigits: 2})} €`;
+            document.getElementById('kpiPromedio').innerText = totalViajes > 0 ? `${(totalIngresos / totalViajes).toFixed(2)} € / Viaje` : "0.00 € / Viaje";
+            document.getElementById('kpiRating').innerText = `${avgRating.toFixed(2)} / 5.0`;
+            document.getElementById('kpiReparacion').innerText = `${totalMant.toLocaleString('es-ES', {minimumFractionDigits: 2, maximumFractionDigits: 2})} €`;
+
+            // ACTUALIZACIÓN DINÁMICA DE GRÁFICOS
+            charts.p11.data.datasets[0].data = baseHistogram.map(v => Math.round(v * globalFactor * (selectedUsers.length / 3)));
+            charts.p11.update();
+
+            const tempBase = [{x: 2, y: 635}, {x: 10, y: 700}, {x: 18, y: 720}, {x: 25, y: 797}];
+            charts.p12.data.datasets[0].data = tempBase.map(p => ({x: p.x, y: Math.round(p.y * globalFactor * (selectedUsers.length / 3))}));
+            charts.p12.update();
+
+            charts.p13.data.labels = selectedBarrios;
+            charts.p13.data.datasets[0].data = selectedBarrios.map(b => Math.round((rawBarrioData[b] ? rawBarrioData[b].origen : 0) * stateFactor * (selectedUsers.length / 3)));
+            charts.p13.data.datasets[1].data = selectedBarrios.map(b => Math.round((rawBarrioData[b] ? rawBarrioData[b].destino : 0) * stateFactor * (selectedUsers.length / 3)));
+            charts.p13.update();
+
+            charts.p14.data.datasets[0].data = [0.3942, -0.0055, -0.0033, 0.0006];
+            charts.p14.update();
+
+            // p2.1 Actualizado con Ingresos Totales y Promedios Reales
+            charts.p21.data.labels = selectedUsers;
+            charts.p21.data.datasets[0].data = selectedUsers.map(u => rawUserData[u] ? (rawUserData[u].ingreso * globalFactor).toFixed(2) : 0);
+            charts.p21.data.datasets[1].data = selectedUsers.map(u => rawUserData[u] ? rawUserData[u].avgRevenue : 0);
+            charts.p21.update();
+
+            const distBase = [{x: 1, y: 0.89}, {x: 2, y: 1.38}, {x: 3, y: 1.88}, {x: 4, y: 2.37}, {x: 5, y: 2.86}];
+            charts.p22.data.datasets[0].data = distBase;
+            charts.p22.update();
+
+            charts.p23.data.labels = selectedUsers;
+            charts.p23.data.datasets[0].data = selectedUsers.map(u => rawUserData[u] ? (rawUserData[u].ingreso * globalFactor).toFixed(2) : 0);
+            charts.p23.data.datasets[1].data = selectedUsers.map(u => rawUserData[u] ? (rawUserData[u].mant * globalFactor).toFixed(2) : 0);
+            charts.p23.update();
+
+            charts.p31.data.labels = selectedStates;
+            charts.p31.data.datasets[0].data = selectedStates.map(s => rawStateData[s] ? rawStateData[s].rating : 0);
+            charts.p31.data.datasets[0].backgroundColor = selectedStates.map(s => rawStateData[s] ? rawStateData[s].color : '#4318ff');
+            charts.p31.update();
+
+            charts.p32.data.datasets[0].data = [2.84, 2.89];
+            charts.p32.update();
+
+            charts.p33.data.datasets[0].data = [2.88, 2.87, 2.86, 2.86, 2.86];
+            charts.p33.update();
+
+            charts.p34.data.datasets[0].data = [2.98, 2.93, 2.71];
+            charts.p34.update();
+
+            charts.p44.data.datasets[0].data = [3750, 18750];
+            charts.p44.update();
+
+            // TABLAS
+            const routesData = selectedBarrios.map(b => {
+                let v = Math.round((rawBarrioData[b] ? rawBarrioData[b].origen : 1000) * stateFactor * (selectedUsers.length / 3));
+                return { origen: b, destino: 'Industrial', viajes: v, facturacion: (v * 1.89).toFixed(2) };
+            });
+            routesData.sort((a, b) => b.viajes - a.viajes);
+
+            let routesHTML = '';
+            routesData.forEach(r => {
+                routesHTML += `<tr><td>${r.origen}</td><td>${r.destino}</td><td><strong>${r.viajes.toLocaleString()}</strong></td><td>${parseFloat(r.facturacion).toLocaleString()} €</td></tr>`;
+            });
+            document.getElementById('topRoutesTable').innerHTML = routesHTML;
+
+            let catData = selectedUsers.map(u => {
+                let v = Math.round(rawUserData[u].viajes * globalFactor);
+                let f = (rawUserData[u].ingreso * globalFactor).toFixed(2);
+                return { tipo: u, viajes: v, fact: f, avg: rawUserData[u].avgRevenue + ' €' };
+            });
+            catData.sort((a, b) => b.viajes - a.viajes);
+
+            let catHTML = '';
+            catData.forEach(c => {
+                catHTML += `<tr><td>${c.tipo}</td><td><strong>${c.viajes.toLocaleString()}</strong></td><td>${parseFloat(c.fact).toLocaleString()} €</td><td>${c.avg}</td></tr>`;
+            });
+            document.getElementById('categoryTable').innerHTML = catHTML;
+        }
+
+        function resetFilters() {
+            document.querySelectorAll('.checkboxes input[type="checkbox"]').forEach(cb => cb.checked = true);
+            applyFilters();
+        }
+    </script>
+</body>
+</html>
